@@ -1,0 +1,53 @@
+LAPORAN KESIMPULAN - PRAKTIKUM 8 DATA MINING KOMPREHENSIF
+================================================================
+
+1. DATA BERSIH
+   Jumlah baris : 50,000 (awal 51,000)
+   Jumlah kolom : 21 (termasuk 2 kolom penanda imputasi)
+   Duplikat dibuang: 312 baris identik + 688 id kembar; nilai absurd -> NaN: 786
+   Target diimputasi (median): ipk 2587, lama studi 2657; baris ini tidak dipakai untuk melatih/menguji model & transaksi asosiasi.
+
+2. K-MEANS
+   Jumlah klaster terpilih: k = 2 (siku elbow k = 5, silhouette tertinggi k = 2; silhouette k terpilih = 0.112).
+   Klaster 0: n=26361, belajar 4.52 jam, sosmed 2.65 jam, stres 3.55, IPK 3.32, lama studi 4.12 th
+   Klaster 1: n=23639, belajar 4.51 jam, sosmed 5.4 jam, stres 6.64, IPK 2.58, lama studi 5.08 th
+   Klaster IPK tertinggi: 0 (3.32); terendah: 1 (2.58).
+   Catatan: silhouette rendah -> klaster saling tumpang tindih (data berperilaku kontinu), jadi klaster lebih tepat dibaca sebagai kecenderungan, bukan kelompok tegas.
+
+3. APRIORI vs FP-GROWTH (min_support = 0.10, lift >= 1, confidence >= 0.55)
+   Transaksi: 44,905
+   Apriori  : 461 itemset, 112 aturan (0.21 dtk)
+   FP-Growth: 461 itemset, 112 aturan (1.53 dtk)
+   Hasil kedua metode SAMA (itemset dan aturan identik); perbedaan hanya pada waktu hitung.
+
+4. TIGA ATURAN ASOSIASI TERKUAT (urut lift)
+   1. lama_studi=Tinggi & sosmed=Tinggi  ->  ipk=Rendah & stres=Tinggi  (lift=3.74, confidence=0.56, support=0.112)
+   2. ipk=Tinggi & stres=Rendah  ->  lama_studi=Rendah & sosmed=Rendah  (lift=3.17, confidence=0.72, support=0.155)
+   3. belajar=Rendah & sosmed=Tinggi  ->  lama_studi=Tinggi  (lift=2.81, confidence=0.89, support=0.101)
+
+5. AKURASI MODEL PREDIKSI (Random Forest, 150 pohon, split 70/30)
+   IPK        : MAE = 0.207 | RMSE = 0.271 | R2 = 0.849 (latih 33189, uji 14224)
+   Lama studi : MAE = 0.278 | RMSE = 0.390 | R2 = 0.825 (latih 33140, uji 14203)
+
+6. FITUR PALING BERPENGARUH
+   IPK:
+     - jam_sosmed_per_hari: importance 0.486, korelasi Spearman -0.65 (semakin besar nilainya, ipk cenderung turun)
+     - jam_belajar_per_hari: importance 0.205, korelasi Spearman +0.42 (semakin besar nilainya, ipk cenderung naik)
+     - ipk_smt_lalu: importance 0.093, korelasi Spearman +0.27 (semakin besar nilainya, ipk cenderung naik)
+   Lama studi:
+     - jam_sosmed_per_hari: importance 0.456, korelasi Spearman +0.63 (semakin besar nilainya, lama studi cenderung naik)
+     - jam_belajar_per_hari: importance 0.271, korelasi Spearman -0.48 (semakin besar nilainya, lama studi cenderung turun)
+     - pct_kehadiran: importance 0.127, korelasi Spearman -0.31 (semakin besar nilainya, lama studi cenderung turun)
+
+7. KESIMPULAN PERILAKU
+   Perilaku yang mendukung IPK tinggi : jam_belajar_per_hari, pct_kehadiran, jam_tidur_mlm, akses_lms_minggu, jml_tugas_smt
+   Perilaku yang menekan IPK          : jam_sosmed_per_hari, stress_level
+   Perilaku yang mendukung lulus cepat : jam_belajar_per_hari, pct_kehadiran, jam_tidur_mlm
+   Perilaku yang memperlambat lulus    : jam_sosmed_per_hari, stress_level
+   Rekomendasi: tingkatkan jam belajar yang konsisten, kelola stres (layanan konseling), batasi media sosial berlebih, dan pantau mahasiswa dengan IPK semester lalu rendah sejak dini.
+   Catatan: data adalah simulasi; hubungan yang ditemukan bersifat asosiasi, bukan sebab-akibat.
+
+8. (BONUS) PREDIKSI SKENARIO
+   Disiplin       : IPK 3.99, lama studi 3.5 th
+   Candu sosmed   : IPK 1.18, lama studi 6.0 th
+   Umum/rata-rata : IPK 2.93, lama studi 4.7 th
