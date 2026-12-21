@@ -21,9 +21,10 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.decomposition import PCA
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import (mean_absolute_error, mean_squared_error, r2_score,
+                             accuracy_score, f1_score)
 from mlxtend.frequent_patterns import apriori, fpgrowth, association_rules
 
 warnings.filterwarnings("ignore")
@@ -557,6 +558,98 @@ def skenario(df, model):
     LAPORAN["skenario"] = hasil
 
 
+# ============= PRAKTIKUM TAMBAHAN: FORECASTING DATA BARU =============
+# File forecasting memiliki kolom BERBEDA dari data latih. Hanya variabel yang maknanya
+# sepadan yang dipakai sebagai jembatan (kolom forecasting -> kolom data latih).
+PETA_FORECAST = {
+    "semester": "semester",
+    "jam_sosmed_per_hari": "jam_sosmed_per_hari",
+    "jam_tidur_per_malam": "jam_tidur_mlm",
+    "tingkat_kehadiran_persen": "pct_kehadiran",
+    # studi_jam_per_minggu (jam/minggu) dibagi 7 -> jam_belajar_per_hari (jam/hari)
+}
+FITUR_FORECAST = ["semester", "jam_belajar_per_hari", "jam_sosmed_per_hari",
+                  "jam_tidur_mlm", "pct_kehadiran"]
+
+
+def cari_file(*nama):
+    """Cari file di folder kerja lalu di folder skrip (nama ditulis 'forcasting' atau 'forecasting')."""
+    for n in nama:
+        for lok in (n, os.path.join(os.path.dirname(os.path.abspath(__file__)), n)):
+            if os.path.exists(lok):
+                return lok
+    raise FileNotFoundError(f"File tidak ditemukan: {nama}")
+
+
+def forecasting(df, lokasi_csv):
+    """Latih 3 model (IPK, lama studi semester, lulus tepat waktu) pada data bersih memakai
+    fitur yang tersedia di file forecasting, lalu prediksi tiap mahasiswa di file tersebut."""
+    judul("PRAKTIKUM TAMBAHAN - FORECASTING IPK, LAMA STUDI & LULUS TEPAT WAKTU")
+
+    # ---- 1. Baca & rapikan data baru ----------------------------------------
+    f = pd.read_csv(lokasi_csv)
+    print(f"File forecasting: {lokasi_csv} -> {f.shape[0]} mahasiswa, {f.shape[1]} kolom")
+    fx = pd.DataFrame({"nim": f["nim"]})
+    for k_baru, k_latih in PETA_FORECAST.items():
+        fx[k_latih] = pd.to_numeric(f[k_baru], errors="coerce")
+    fx["jam_belajar_per_hari"] = pd.to_numeric(f["studi_jam_per_minggu"], errors="coerce") / 7
+    # Nilai kosong diisi median data latih; nilai absurd dibatasi pada batas wajar
+    for c in FITUR_FORECAST:
+        lo, hi = BATAS_WAJAR[c]
+        fx[c] = fx[c].clip(lo, hi).fillna(df[c].median())
+    fx = fx[["nim"] + FITUR_FORECAST]
+
+    # ---- 2. Data latih: hanya baris dengan target asli (bukan imputasi) -------
+    d = df[~df["ipk_imputasi"] & ~df["lama_studi_imputasi"]].copy()
+    d["lama_studi_semester"] = d["lama_studi_tahun"] * 2
+    d["lulus_tepat_waktu"] = (d["status"] == "Tepat Waktu").astype(int)
+    X = d[FITUR_FORECAST]
+    Xtr, Xte, idx_tr, idx_te = train_test_split(X, d.index, test_size=0.30, random_state=SEED)
+
+    reg = dict(n_estimators=150, min_samples_leaf=5, n_jobs=-1, random_state=SEED)
+    model, metrik = {}, {}
+    for t in ["ipk", "lama_studi_semester"]:
+        rf = RandomForestRegressor(**reg).fit(Xtr, d.loc[idx_tr, t])
+        p = rf.predict(Xte); y = d.loc[idx_te, t]
+        metrik[t] = {"MAE": mean_absolute_error(y, p),
+                     "RMSE": float(np.sqrt(mean_squared_error(y, p))), "R2": r2_score(y, p)}
+        model[t] = rf
+        print(f"  {t:20s} MAE={metrik[t]['MAE']:.3f} RMSE={metrik[t]['RMSE']:.3f} R2={metrik[t]['R2']:.3f}")
+    clf = RandomForestClassifier(**reg).fit(Xtr, d.loc[idx_tr, "lulus_tepat_waktu"])
+    yc = d.loc[idx_te, "lulus_tepat_waktu"]; pc = clf.predict(Xte)
+    metrik["lulus_tepat_waktu"] = {"Akurasi": accuracy_score(yc, pc), "F1": f1_score(yc, pc)}
+    print(f"  {'lulus_tepat_waktu':20s} Akurasi={metrik['lulus_tepat_waktu']['Akurasi']:.3f} "
+          f"F1={metrik['lulus_tepat_waktu']['F1']:.3f}")
+
+    # ---- 3. Forecasting ----------------------------------------------------------
+    Xn = fx[FITUR_FORECAST]
+    hasil = pd.DataFrame({"nim": fx["nim"]})
+    hasil["prodi"] = f["prodi"].values
+    hasil["semester"] = fx["semester"].astype(int)
+    hasil["ipk"] = model["ipk"].predict(Xn).round(2)
+    hasil["lama_studi_semester"] = np.round(model["lama_studi_semester"].predict(Xn)).astype(int)
+    prob = clf.predict_proba(Xn)[:, list(clf.classes_).index(1)]
+    hasil["peluang_tepat_waktu"] = prob.round(3)
+    hasil["lulus_tepat_waktu"] = np.where(prob >= 0.5, "Ya", "Tidak")
+    print("\n  HASIL FORECASTING:\n", hasil.to_string(index=False))
+    hasil.to_csv(os.path.join(HASIL, "T18_forecasting.csv"), index=False)
+    print(f"   [simpan] {HASIL}/T18_forecasting.csv")
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    lab = hasil["nim"].astype(str).str[-3:]
+    axes[0].bar(lab, hasil["ipk"], color="#4C72B0"); axes[0].set_ylim(0, 4)
+    axes[0].set_title("Forecast IPK"); axes[0].set_xlabel("3 digit akhir NIM")
+    axes[1].bar(lab, hasil["peluang_tepat_waktu"],
+                color=np.where(prob >= 0.5, "#55A868", "#C44E52"))
+    axes[1].axhline(0.5, color="black", ls="--"); axes[1].set_ylim(0, 1)
+    axes[1].set_title("Peluang lulus tepat waktu"); axes[1].set_xlabel("3 digit akhir NIM")
+    fig.suptitle("T19 - Hasil forecasting mahasiswa")
+    simpan(fig, "T19_forecasting.png")
+    LAPORAN["forecast"] = hasil
+    LAPORAN["forecast_metrik"] = metrik
+    return hasil
+
+
 # ============= TAHAP 5: LAPORAN =============
 def tulis_laporan(df):
     judul("TAHAP 5 - LAPORAN KESIMPULAN")
@@ -645,6 +738,22 @@ def tulis_laporan(df):
         for _, r in L["skenario"].iterrows():
             s.append(f"   {r['profil']:15s}: IPK {r['pred_ipk']}, lama studi {r['pred_lama_studi_tahun']} th")
 
+    if "forecast" in L:
+        km_ = L["forecast_metrik"]
+        s.append("\n9. FORECASTING DATA BARU (forecasting_mahasiswa.csv)")
+        s.append("   Model dilatih ulang dengan 5 fitur yang sepadan di kedua file: semester, jam belajar/hari "
+                 "(= jam/minggu dibagi 7), jam sosmed, jam tidur, kehadiran.")
+        s.append(f"   Akurasi uji: IPK R2={km_['ipk']['R2']:.2f} (MAE {km_['ipk']['MAE']:.2f}); "
+                 f"lama studi R2={km_['lama_studi_semester']['R2']:.2f} (MAE {km_['lama_studi_semester']['MAE']:.2f} smt); "
+                 f"lulus tepat waktu akurasi={km_['lulus_tepat_waktu']['Akurasi']:.2f}")
+        for _, r in L["forecast"].iterrows():
+            s.append(f"   NIM {r['nim']}: IPK {r['ipk']}, lama studi {r['lama_studi_semester']} semester, "
+                     f"lulus tepat waktu: {r['lulus_tepat_waktu']} (peluang {r['peluang_tepat_waktu']})")
+        s.append("   Catatan: fitur seperti ipk_smt_lalu, stres, dan nilai UTS/UAS tidak ada di salah satu file, "
+                 "sehingga akurasi forecasting lebih rendah daripada model Tahap 4. Jam belajar di file forecasting "
+                 "(rata-rata sekitar 1,1 jam/hari) jauh lebih rendah daripada data latih (rata-rata 4,5 jam/hari), "
+                 "sehingga hasil cenderung pesimis; baca sebagai perkiraan relatif, bukan nilai pasti.")
+
     teks = "\n".join(s) + "\n"
     with open("laporan_kesimpulan.txt", "w", encoding="utf-8") as f:
         f.write(teks)
@@ -663,5 +772,6 @@ if __name__ == "__main__":
     asosiasi(df)
     model = prediksi(df)
     skenario(df, model)
+    forecasting(df, cari_file("forecasting_mahasiswa.csv", "forcasting_mahasiswa.csv"))
     tulis_laporan(df)
     print("\nSELESAI - seluruh keluaran ada di folder 'hasil/' dan 'laporan_kesimpulan.txt'.")
