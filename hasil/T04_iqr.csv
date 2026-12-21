@@ -1,0 +1,16 @@
+kolom,Q1,Q3,batas_bawah_IQR,batas_atas_IQR,n_di_luar_IQR,batas_wajar,n_absurd
+semester,4.0,7.0,-0.5,11.5,0,1..14,0
+umur,19.0,22.0,14.5,26.5,0,15..60,0
+jam_belajar_per_hari,3.2,5.8,-0.7,9.7,258,0..16,119
+jam_sosmed_per_hari,2.4,5.5,-2.25,10.15,284,0..16,141
+jam_tidur_mlm,6.0,8.0,3.0,11.0,136,2..14,136
+jam_olahraga_minggu,1.4,4.2,-2.8,8.4,171,0..30,0
+pct_kehadiran,75.3,88.8,55.05,109.05,298,0..100,120
+jml_tugas_smt,9.0,13.0,3.0,19.0,97,0..50,0
+jml_praktikum_smt,4.0,6.0,1.0,9.0,1260,0..30,0
+kegiatan_organisasi,1.0,2.0,-0.5,3.5,2012,0..15,0
+akses_lms_minggu,9.0,19.0,-6.0,34.0,238,0..100,0
+stress_level,4.0,6.0,1.0,9.0,782,1..10,0
+ipk_smt_lalu,2.56,3.44,1.24,4.76,0,0..4,0
+ipk,2.49,3.53,0.93,5.09,138,0..4,138
+lama_studi_tahun,3.5,5.4,0.65,8.25,132,0.5..14,132
