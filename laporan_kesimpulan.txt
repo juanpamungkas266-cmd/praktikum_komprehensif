@@ -16,8 +16,8 @@ LAPORAN KESIMPULAN - PRAKTIKUM 8 DATA MINING KOMPREHENSIF
 
 3. APRIORI vs FP-GROWTH (min_support = 0.10, lift >= 1, confidence >= 0.55)
    Transaksi: 44,905
-   Apriori  : 461 itemset, 112 aturan (0.21 dtk)
-   FP-Growth: 461 itemset, 112 aturan (1.53 dtk)
+   Apriori  : 461 itemset, 112 aturan (0.38 dtk)
+   FP-Growth: 461 itemset, 112 aturan (2.84 dtk)
    Hasil kedua metode SAMA (itemset dan aturan identik); perbedaan hanya pada waktu hitung.
 
 4. TIGA ATURAN ASOSIASI TERKUAT (urut lift)
@@ -51,3 +51,13 @@ LAPORAN KESIMPULAN - PRAKTIKUM 8 DATA MINING KOMPREHENSIF
    Disiplin       : IPK 3.99, lama studi 3.5 th
    Candu sosmed   : IPK 1.18, lama studi 6.0 th
    Umum/rata-rata : IPK 2.93, lama studi 4.7 th
+
+9. FORECASTING DATA BARU (forecasting_mahasiswa.csv)
+   Model dilatih ulang dengan 5 fitur yang sepadan di kedua file: semester, jam belajar/hari (= jam/minggu dibagi 7), jam sosmed, jam tidur, kehadiran.
+   Akurasi uji: IPK R2=0.73 (MAE 0.28); lama studi R2=0.79 (MAE 0.60 smt); lulus tepat waktu akurasi=0.87
+   NIM 2501000000: IPK 1.97, lama studi 12 semester, lulus tepat waktu: Tidak (peluang 0.0)
+   NIM 2501000002: IPK 3.25, lama studi 8 semester, lulus tepat waktu: Ya (peluang 0.664)
+   NIM 2501000003: IPK 2.7, lama studi 11 semester, lulus tepat waktu: Tidak (peluang 0.021)
+   NIM 2501000004: IPK 1.21, lama studi 12 semester, lulus tepat waktu: Tidak (peluang 0.0)
+   NIM 2501000005: IPK 1.27, lama studi 12 semester, lulus tepat waktu: Tidak (peluang 0.004)
+   Catatan: fitur seperti ipk_smt_lalu, stres, dan nilai UTS/UAS tidak ada di salah satu file, sehingga akurasi forecasting lebih rendah daripada model Tahap 4. Jam belajar di file forecasting (rata-rata sekitar 1,1 jam/hari) jauh lebih rendah daripada data latih (rata-rata 4,5 jam/hari), sehingga hasil cenderung pesimis; baca sebagai perkiraan relatif, bukan nilai pasti.
